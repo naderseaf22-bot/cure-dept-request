@@ -5,26 +5,31 @@ const APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbxG6ySGNg1hNw3fjQleIoUmKLGnQjYnzeXRImprGFxKBuXdYRy_yhK_Lc5DJINnNJ8gtg/exec";
 
 const DEPARTMENTS = [
-  "الطوارئ",
-  "الرعاية",
   "العمليات",
-  "الدخلي",
-  "عيادة 1",
-  "عيادة 2",
-  "عيادة 3+ وحدة الإنبدي",
-  "عيادة 4",
-  "الاستقبال والممرات",
-  "الخدمات والمبنى",
+  "الرعاية المركزة",
+  "الطوارئ",
+  "العيادات الخارجية",
+  "المعمل",
+  "الأشعة",
+  "الصيدلية",
+  "الداخلي",
+  "الإدارة",
+  "المطبخ",
   "المغسلة",
-  "الكافتيريا",
-  "قسم آخر"
+  "أخرى"
 ];
+
+const MAINTENANCE_TYPES = ["طبي", "غير طبي"];
 
 const PRIORITIES = [
   { value: "عادي", label: "عادي" },
   { value: "عاجل", label: "عاجل" },
   { value: "طارئ", label: "طارئ" }
 ];
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function generateRequestId() {
   const now = new Date();
@@ -36,9 +41,10 @@ function generateRequestId() {
 }
 
 export default function App() {
+  const [date, setDate] = useState(todayISO());
   const [department, setDepartment] = useState(DEPARTMENTS[0]);
   const [customDepartment, setCustomDepartment] = useState("");
-  const [location, setLocation] = useState("");
+  const [maintenanceType, setMaintenanceType] = useState("طبي");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("عادي");
   const [reporterName, setReporterName] = useState("");
@@ -52,31 +58,31 @@ export default function App() {
     setError("");
 
     const finalDept =
-      department === "قسم آخر" ? customDepartment.trim() : department;
+      department === "أخرى" && customDepartment.trim()
+        ? customDepartment.trim()
+        : department;
 
-    if (!finalDept || !location.trim() || !description.trim() || !reporterName.trim()) {
+    if (!date || !finalDept || !description.trim() || !reporterName.trim()) {
       setError("يرجى استكمال جميع الحقول المطلوبة.");
       return;
     }
 
     const requestId = generateRequestId();
+    const faultText = description.trim();
+
     const payload = {
       action: "upsert",
-      id: requestId,
-      department: finalDept,
-      location: location.trim(),
-      description: description.trim(),
-      priority,
-      reporterName: reporterName.trim(),
-      status: "open",
-      createdAt: new Date().toISOString(),
-      // حقول الصيانة والتكلفة تُترك فارغة ليستكملها قسم الصيانة لاحقاً
-      technician: "",
-      spareCost: "",
-      externalLaborCost: "",
-      externalCost: "",
-      repairNotes: "",
-      closedAt: ""
+      ticket: {
+        id: requestId,
+        createdAt: date,
+        department: finalDept,
+        maintenanceType,
+        title: faultText,
+        description: faultText,
+        priority,
+        reporterName: reporterName.trim(),
+        status: "open"
+      }
     };
 
     setSubmitting(true);
@@ -105,9 +111,10 @@ export default function App() {
 
   const handleReset = () => {
     setSubmittedId("");
+    setDate(todayISO());
     setDepartment(DEPARTMENTS[0]);
     setCustomDepartment("");
-    setLocation("");
+    setMaintenanceType("طبي");
     setDescription("");
     setPriority("عادي");
     setReporterName("");
@@ -179,7 +186,20 @@ export default function App() {
 
               <div>
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  اسم القسم *
+                  1. التاريخ *
+                </label>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  2. القسم *
                 </label>
                 <select
                   value={department}
@@ -194,45 +214,55 @@ export default function App() {
                 </select>
               </div>
 
-              {department === "قسم آخر" && (
+              {department === "أخرى" && (
                 <div>
                   <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                    اكتب اسم القسم *
+                    اسم القسم (اختياري)
                   </label>
                   <input
                     type="text"
                     value={customDepartment}
                     onChange={(e) => setCustomDepartment(e.target.value)}
-                    placeholder="أدخل اسم القسم..."
+                    placeholder="اكتب اسم القسم..."
                     className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-                    required
                   />
                 </div>
               )}
 
               <div>
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  المكان / رقم الغرفة أو الدور *
+                  3. نوع الصيانة *
                 </label>
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="مثال: الدور الثاني - غرفة 204"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-                  required
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  {MAINTENANCE_TYPES.map((t) => {
+                    const active = maintenanceType === t;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setMaintenanceType(t)}
+                        className={`py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition ${
+                          active
+                            ? "bg-emerald-600 border-emerald-600 text-white"
+                            : "bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  عنوان العطل / وصف المشكلة *
+                  4. وصف العطل *
                 </label>
                 <textarea
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="اكتب وصفاً واضحاً للعطل أو المشكلة..."
+                  placeholder="اكتب تفاصيل العطل أو المشكلة..."
                   className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
                   required
                 />
@@ -240,7 +270,7 @@ export default function App() {
 
               <div>
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  درجة الأولوية *
+                  5. درجة الأولوية *
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {PRIORITIES.map((p) => {
@@ -269,13 +299,13 @@ export default function App() {
 
               <div>
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
-                  اسم المبلّغ *
+                  6. اسم المبلّغ *
                 </label>
                 <input
                   type="text"
                   value={reporterName}
                   onChange={(e) => setReporterName(e.target.value)}
-                  placeholder="الاسم الثلاثي أو اسم الموظف"
+                  placeholder="اسم الموظف أو المشرف المبلّغ"
                   className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
                   required
                 />
