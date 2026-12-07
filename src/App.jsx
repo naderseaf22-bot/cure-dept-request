@@ -1,0 +1,298 @@
+import { useState } from "react";
+import { Send, CheckCircle2, RotateCcw, AlertCircle, Wrench } from "lucide-react";
+
+const APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbxG6ySGNg1hNw3fjQleIoUmKLGnQjYnzeXRImprGFxKBuXdYRy_yhK_Lc5DJINnNJ8gtg/exec";
+
+const DEPARTMENTS = [
+  "الطوارئ",
+  "الرعاية",
+  "العمليات",
+  "الدخلي",
+  "عيادة 1",
+  "عيادة 2",
+  "عيادة 3+ وحدة الإنبدي",
+  "عيادة 4",
+  "الاستقبال والممرات",
+  "الخدمات والمبنى",
+  "المغسلة",
+  "الكافتيريا",
+  "قسم آخر"
+];
+
+const PRIORITIES = [
+  { value: "عادي", label: "عادي" },
+  { value: "عاجل", label: "عاجل" },
+  { value: "طارئ", label: "طارئ" }
+];
+
+function generateRequestId() {
+  const now = new Date();
+  const y = now.getFullYear().toString().slice(-2);
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `REQ-${y}${m}${d}-${rand}`;
+}
+
+export default function App() {
+  const [department, setDepartment] = useState(DEPARTMENTS[0]);
+  const [customDepartment, setCustomDepartment] = useState("");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState("عادي");
+  const [reporterName, setReporterName] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [submittedId, setSubmittedId] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    const finalDept =
+      department === "قسم آخر" ? customDepartment.trim() : department;
+
+    if (!finalDept || !location.trim() || !description.trim() || !reporterName.trim()) {
+      setError("يرجى استكمال جميع الحقول المطلوبة.");
+      return;
+    }
+
+    const requestId = generateRequestId();
+    const payload = {
+      action: "upsert",
+      id: requestId,
+      department: finalDept,
+      location: location.trim(),
+      description: description.trim(),
+      priority,
+      reporterName: reporterName.trim(),
+      status: "open",
+      createdAt: new Date().toISOString(),
+      // حقول الصيانة والتكلفة تُترك فارغة ليستكملها قسم الصيانة لاحقاً
+      technician: "",
+      spareCost: "",
+      externalLaborCost: "",
+      externalCost: "",
+      repairNotes: "",
+      closedAt: ""
+    };
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error(`فشل الإرسال (${res.status})`);
+      }
+
+      setSubmittedId(requestId);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `تعذر إرسال الطلب: ${err.message}`
+          : "حدث خطأ أثناء إرسال الطلب، يرجى المحاولة مرة أخرى."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReset = () => {
+    setSubmittedId("");
+    setDepartment(DEPARTMENTS[0]);
+    setCustomDepartment("");
+    setLocation("");
+    setDescription("");
+    setPriority("عادي");
+    setReporterName("");
+    setError("");
+  };
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      <header className="bg-white border-b border-slate-200 px-4 py-4">
+        <div className="max-w-lg mx-auto flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <Wrench className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-base sm:text-lg font-bold text-slate-900">
+              طلب صيانة - مستشفى كيور
+            </h1>
+            <p className="text-xs text-slate-500">
+              نموذج إرسال بلاغ صيانة مخصص لأقسام المستشفى
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 px-4 py-6">
+        <div className="max-w-lg mx-auto">
+          {submittedId ? (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center space-y-5">
+              <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
+
+              <div className="space-y-2">
+                <h2 className="text-xl font-bold text-slate-900">
+                  تم إرسال طلب الصيانة بنجاح
+                </h2>
+                <p className="text-sm text-slate-600">
+                  تم تسجيل البلاغ وإحالته إلى قسم الصيانة للمتابعة.
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 border border-slate-200 py-3 px-4">
+                <div className="text-xs text-slate-500 mb-1">رقم البلاغ</div>
+                <div className="text-lg font-bold text-emerald-700 tracking-wide" dir="ltr">
+                  {submittedId}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleReset}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>إرسال طلب صيانة آخر</span>
+              </button>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSubmit}
+              className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4"
+            >
+              {error && (
+                <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 text-xs sm:text-sm">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  اسم القسم *
+                </label>
+                <select
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                >
+                  {DEPARTMENTS.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {department === "قسم آخر" && (
+                <div>
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                    اكتب اسم القسم *
+                  </label>
+                  <input
+                    type="text"
+                    value={customDepartment}
+                    onChange={(e) => setCustomDepartment(e.target.value)}
+                    placeholder="أدخل اسم القسم..."
+                    className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                    required
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  المكان / رقم الغرفة أو الدور *
+                </label>
+                <input
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="مثال: الدور الثاني - غرفة 204"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  عنوان العطل / وصف المشكلة *
+                </label>
+                <textarea
+                  rows={4}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="اكتب وصفاً واضحاً للعطل أو المشكلة..."
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  درجة الأولوية *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {PRIORITIES.map((p) => {
+                    const active = priority === p.value;
+                    return (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setPriority(p.value)}
+                        className={`py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition ${
+                          active
+                            ? p.value === "طارئ"
+                              ? "bg-rose-600 border-rose-600 text-white"
+                              : p.value === "عاجل"
+                              ? "bg-amber-500 border-amber-500 text-white"
+                              : "bg-emerald-600 border-emerald-600 text-white"
+                            : "bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">
+                  اسم المبلّغ *
+                </label>
+                <input
+                  type="text"
+                  value={reporterName}
+                  onChange={(e) => setReporterName(e.target.value)}
+                  placeholder="الاسم الثلاثي أو اسم الموظف"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition disabled:opacity-60"
+              >
+                <Send className="w-4 h-4" />
+                <span>{submitting ? "جارٍ الإرسال..." : "إرسال طلب الصيانة"}</span>
+              </button>
+            </form>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
