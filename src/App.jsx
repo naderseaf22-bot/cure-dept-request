@@ -80,7 +80,7 @@ export default function App() {
         title: faultText,
         description: faultText,
         priority,
-        reporterName: reporterName.trim(),
+        reportedBy: reporterName.trim(),
         status: "open"
       }
     };
