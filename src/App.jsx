@@ -5,17 +5,19 @@ const APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbxG6ySGNg1hNw3fjQleIoUmKLGnQjYnzeXRImprGFxKBuXdYRy_yhK_Lc5DJINnNJ8gtg/exec";
 
 const DEPARTMENTS = [
-  "العمليات",
-  "الرعاية المركزة",
   "الطوارئ",
-  "العيادات الخارجية",
+  "الرعاية",
+  "العمليات",
+  "الداخلي",
+  "عيادة 1",
+  "عيادة 2",
+  "عيادة 3 + وحدة الإنبدي",
+  "عيادة 4",
+  "الاستقبال والممرات",
+  "الخدمات والمبنى",
   "المعمل",
   "الأشعة",
   "الصيدلية",
-  "الداخلي",
-  "الإدارة",
-  "المطبخ",
-  "المغسلة",
   "أخرى"
 ];
 
@@ -72,16 +74,30 @@ export default function App() {
 
     const payload = {
       action: "upsert",
+      date,
+      dept: finalDept,
+      type: maintenanceType,
+      desc: faultText,
+      title: faultText,
+      description: faultText,
+      priority,
+      receiver: reporterName.trim(),
+      status: "مفتوح",
       ticket: {
         id: requestId,
         createdAt: date,
+        date,
+        dept: finalDept,
         department: finalDept,
+        type: maintenanceType,
         maintenanceType,
+        desc: faultText,
         title: faultText,
         description: faultText,
         priority,
+        receiver: reporterName.trim(),
         reportedBy: reporterName.trim(),
-        status: "open"
+        status: "مفتوح"
       }
     };
 
@@ -89,6 +105,7 @@ export default function App() {
     try {
       const res = await fetch(APPS_SCRIPT_URL, {
         method: "POST",
+        redirect: "follow",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload)
       });
