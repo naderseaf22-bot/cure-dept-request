@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Send, CheckCircle2, RotateCcw, AlertCircle, Wrench } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Send, CheckCircle2, RotateCcw, AlertCircle, Wrench, MessageCircle } from "lucide-react";
 
 const APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbxG6ySGNg1hNw3fjQleIoUmKLGnQjYnzeXRImprGFxKBuXdYRy_yhK_Lc5DJINnNJ8gtg/exec";
@@ -54,6 +54,15 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [submittedId, setSubmittedId] = useState("");
+  const [whatsappUrl, setWhatsappUrl] = useState("");
+
+  useEffect(() => {
+    if (!submittedId || !whatsappUrl) return;
+    const timer = setTimeout(() => {
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [submittedId, whatsappUrl]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -114,6 +123,18 @@ export default function App() {
         throw new Error(`فشل الإرسال (${res.status})`);
       }
 
+      const waText = [
+        "🛠️ *طلب صيانة جديد - مستشفى كيور*",
+        `رقم البلاغ: ${requestId}`,
+        `التاريخ: ${date}`,
+        `القسم: ${finalDept}`,
+        `نوع الصيانة: ${maintenanceType}`,
+        `درجة الأولوية: ${priority}`,
+        `وصف العطل: ${faultText}`,
+        `اسم المبلّغ: ${reporterName.trim()}`
+      ].join("\n");
+
+      setWhatsappUrl(`https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`);
       setSubmittedId(requestId);
     } catch (err) {
       setError(
@@ -128,6 +149,7 @@ export default function App() {
 
   const handleReset = () => {
     setSubmittedId("");
+    setWhatsappUrl("");
     setDate(todayISO());
     setDepartment(DEPARTMENTS[0]);
     setCustomDepartment("");
@@ -180,14 +202,26 @@ export default function App() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleReset}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>إرسال طلب صيانة آخر</span>
-              </button>
+              <div className="space-y-2.5">
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm transition shadow-sm"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>إرسال نسخة إلى جروب الواتساب</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>إرسال طلب صيانة آخر</span>
+                </button>
+              </div>
             </div>
           ) : (
             <form
